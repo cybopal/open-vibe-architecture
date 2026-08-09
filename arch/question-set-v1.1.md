@@ -1,0 +1,512 @@
+# Question Set v1.1 · 架构文档验收题目集
+
+> Status: Draft 3 — 经 R1 匿名 pilot dogfood 迭代后版本。v0 / v1 留作历史。
+> Purpose: 把 ova 产出标准从 "seven sections per module" template 改成 "题目集 acceptance test"
+> Scope: 单仓单模块层面；跨仓 / 跨域协调题在 v2 扩展
+> Diff from v1: 见 §12 changelog
+
+---
+
+## 1. 设计原则
+
+1. **题目是 acceptance test，不是 template field**——doc 形式自由，但每题必须有落点。
+2. **"不适用 / 暂未定 / 等 MVP-N"也是答**——必须显式 N/A 或 TODO + 理由，空白 = fail。
+3. **题目分层**：通用基线（每模块必答） + 层级 overlay（core / domains / services 各加几题） + 模块类型 overlay（公共 API / 数据存储 / UI / 边缘 / 成本承担 等可选叠加）。
+4. **答案类型**：定性（categorical）/ 定量（quantitative）/ 叙事（narrative）/ 清单（list）/ 决策（decision-with-rationale）/ 关系图（diagram）。skill lint 按类型校验。
+5. **题目稳定 > 题目全**：v1.1 控制在 ~60 题以内；只追加不重排，废弃用 deprecated 标记。
+6. **委托声明优先**：对于"thin shell"模块（自身只是宿主，把 wire / restart / observability 委托给上游），允许在 doc 头部声明 *responsibility delegation*，把对应题目集体折叠成"see <pointer>"。避免 30 行重复的"内部 / 委托 / 无"。
+
+---
+
+## 2. 与主流框架的对应关系
+
+题目集不是从零发明，而是从工业实践萃取的最小公倍集。每类题目会标注它来自哪些框架，方便交叉验证完整性。
+
+| 框架 | 重点 | 影响题目分类 |
+|---|---|---|
+| **arc42** (12 sections) | 通用模板 | G1 Identity / G2 Constraints / G3 Decisions / G6 Quality / G11 Risks / G12 Glossary |
+| **AWS Well-Architected** (6 pillars) | 云架构评审 | G7 Reliability / G8 Performance / G9 Security / G10 Operability / O-cost-bearing overlay |
+| **ISO/IEC 25010** (8 quality chars) | 质量模型 | G6 Quality goals / G8 Performance / G9 Security / G14 Compatibility |
+| **Kruchten 4+1** (5 views) | 多视角 | G4 Structure / G5 Runtime / G10 Deployment |
+| **Mark Richards** (3 char categories) | 操作 / 结构 / 横切 | G6 Quality goals 拆分维度 |
+| **SRE** (SLI / SLO / error budget) | 可靠性度量 | G6 Quality goals 量化 + SLO maturity tier |
+| **Microservices resilience patterns** | 失败模式 | G7 Failure & Resilience |
+
+---
+
+## 3. 通用基线题（universal baseline · 每模块必答）
+
+### 3.0 · Module declaration block（必答 · 文档头部）
+
+每个模块 README 顶部必须有一个**声明块**，让 `ova check` 能在 lint 阶段做委托折叠。这一块不是题目，而是元数据：
+
+```yaml
+---
+trust_class: internal-trusted   # public-facing | internal-trusted | internal-restricted
+module_layer: services          # core | domains | services | firmware | infra | tooling
+module_type:                    # 用于决定要叠加哪些 type overlay；可多选
+  - data-store                  # → 叠加 L-data-store
+overlays_applied:               # 显式列出本模块叠加了哪些 overlay
+  - O-service                   # 由 module_layer 自动推导
+  - L-data-store
+responsibility_delegation:      # 把"我不拥有"的关注点指出去，避免重复 N/A
+  wire-schema: example-platform/runtime/parameter      # G6 / G14 部分题委托
+  restart-policy: ops/oci-runtime-image                # G9 Q9.2 委托
+  threat-model: <repo>/governance.md                   # G10 Q10.6 委托
+slo_maturity: L0                # L0 / L1 / L2 / L3，决定 G8 哪些题必答
+---
+```
+
+**Lint 行为：**
+- 声明 `trust_class: internal-trusted` ⇒ Q10.1 / Q10.2 / Q10.4 默认折叠为单行 "trust class = internal-trusted, see governance"
+- 声明 `responsibility_delegation` 中某 key ⇒ 对应题目允许只给指针，不必全文展开
+- 声明 `slo_maturity: L0` ⇒ Q8.3 / Q8.4 / Q8.5 / Q8.7 允许集体标 "L0 — SLI / SLO 未定义"
+- 声明 `module_type: data-store` ⇒ L-data-store overlay 自动启用并参与 lint
+- 缺声明块 = lint failure
+
+### G1 · Identity, Scope & Stakeholders（身份、边界、利益相关方）
+
+> 来源：arc42 §1 + §3，4+1 logical view
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q1.1 | 这个模块解决什么问题？一句话定位是什么？ | narrative |
+| Q1.2 | **不做**什么？哪些相邻能力被显式排除在外？非目标指向哪里？ | list |
+| Q1.3 | 主要利益相关方有谁（用户 / 调用方 / 运维 / 合规 / 计费）？他们各自最在乎什么？**对内部 infra 模块允许 1-2 个内部 team 一句话答完**。 | list |
+| Q1.4 | 它 own 哪些 IDL / proto / 公共类型？**或：明确"不 own 任何 wire，只 own 配置 schema / key 命名空间"也是合法答案。** | list |
+| Q1.5 | 它 consume 哪些外部 IDL / proto？依赖哪些上游模块？ | list |
+| Q1.6 | 谁是 owner team / on-call？升级路径？**模块级 OWNERS 缺失时允许指向 repo 级 OWNERS / CODEOWNERS / 治理文档。** | categorical |
+
+### G2 · Constraints（硬约束）
+
+> 来源：arc42 §2
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q2.1 | 技术约束：必须用 / 不能用的语言、运行时、框架（如 C++20、Bazel、no STL exceptions）？ | list |
+| Q2.2 | 组织约束：必须遵守的代码规范、CR 流程、CI gate？**模块自身无特殊约束 ⇒ 指向 repo 级 governance 即可。** | list |
+| Q2.3 | 法规 / 合规约束（GDPR / 等保 / 出口管制 / 数据本地化）？ | list |
+| Q2.4 | 时间 / 预算 / 人力约束（影响架构选择的资源约束）。**通常仅 product-tier 模块需要答；内部 infrastructure / 工具类模块允许 N/A "属 repo 级决策"**。 | narrative |
+
+### G3 · Decisions / ADRs（架构决策）
+
+> 来源：arc42 §4 + §9，ADR 文化
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q3.1 | 关键决策：每个有影响力的设计选择是什么？为什么这样选？被淘汰的备选项是什么？ | decision-with-rationale |
+| Q3.2 | 决策的可逆性：哪些是**单向门**（不可逆，要慎重）？哪些是**双向门**（试错友好）？**仅对模块自己拥有的决策回答；委托给上游的决策走 Q3.4**。 | categorical |
+| Q3.3 | 这些决策对应的 ADR / 设计文档 / MR / Linear ticket 链接？ | list |
+| Q3.4 | **NEW · 决策归属层**：哪些决策由本模块拥有？哪些由上游模块（e.g. foundation）/ repo-level 决定？被委托的决策只给指针 + 一行说明"为什么由那一层决定"。 | list (table) |
+
+### G4 · Structure（静态分解）
+
+> 来源：4+1 development view，arc42 §5（Building Block View）
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q4.1 | 由哪些子模块 / 文件 / 包组成？拓扑图（mermaid / ascii，层级 ≤ 3）。 | narrative + diagram |
+| Q4.2 | 在 `core/` `domains/` `services/` 哪一层？为什么是这一层？层级纪律（依赖方向、禁止 import）。 | categorical + narrative |
+| Q4.3 | Bazel / Cargo / Python target 名 + 落盘路径表。 | list (table) |
+| Q4.4 | 平台 select() 矩阵（如有）：哪些代码只在某平台启用？ | list |
+
+### G5 · Runtime Topology（运行时拓扑）
+
+> 来源：4+1 process view，arc42 §6
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q5.1 | **几个进程**？每个进程的角色名 + 是否独立 binary？ | quantitative + list |
+| Q5.2 | 为什么这样拆 / 不拆进程？拆的成本（IPC 开销、运维复杂度）与收益（隔离、独立扩缩）是什么？ | narrative |
+| Q5.3 | 每个进程**几个线程 / async task**？分别管什么？ | quantitative + list |
+| Q5.4 | 调度模型：OS thread / async runtime（tokio / smol / 自研） / actor / event loop？ | categorical |
+| Q5.5 | 启动顺序：进程间依赖 + 进程内 init 阶段。 | narrative |
+| Q5.6 | **关闭路径**：graceful shutdown 是否实现？若否，跌倒方式（SIGKILL / panic / 异常）+ 影响范围（数据丢失？inflight RPC？）+ 是否计划补全。 | narrative |
+
+### G6 · Communication（跨进程 + 进程内通信）
+
+> 来源：arc42 §6，microservices service mesh
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q6.1 | 跨进程 transport：zenoh / gRPC / shm / unix socket / pipe？每条边一行（caller, callee, transport, encoding, RPC pattern, 主题/服务名）。 | list (table) |
+| Q6.2 | 进程内通信：channel（mpsc / spmc / broadcast）/ lock + shared mem / actor mailbox / 直接调用？**模块自身不运行队列 ⇒ 答"无内部队列，依赖 transport 层（如 zenoh）"也合法**。 | categorical |
+| Q6.3 | 队列容量 + 满时策略（block / drop-oldest / drop-newest / panic）？ | quantitative + categorical |
+| Q6.4 | 背压机制：上游怎么感知下游慢了？ | narrative |
+| Q6.5 | 序列化版本兼容：proto / flatbuffers 字段加减规范？**wire 委托给上游 ⇒ 答"see foundation/proto/parameter/parameter_protocol.proto"+ 当前 pin 即可**。 | narrative |
+
+### G7 · State & Persistence（状态与持久化）
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q7.1 | 哪些组件是 stateful 的？状态在内存 / 磁盘 / 远端哪一处？ | list |
+| Q7.2 | 持久化策略：write-through / write-back / checkpoint / 不持久？ | categorical |
+| Q7.3 | 重启后状态如何恢复？是否会丢数据？丢什么不丢什么（RPO / RTO）？ | narrative + quantitative |
+| Q7.4 | 多写者一致性：OCC / 锁 / 主从 / 单写者？ | categorical |
+| Q7.5 | 备份 / 恢复：是否有？周期？演练频率？ | categorical |
+
+### G8 · Quality Goals & SLOs（质量目标 + 服务等级）
+
+> 来源：arc42 §1 quality goals + §10，ISO 25010，SRE
+>
+> **v1.1 重构**：原 Q8.2-Q8.7 共 6 题在低成熟度模块全部 ⚠️ TODO 造成噪音。改为 **SLO 成熟度分级 (L0 / L1 / L2 / L3)**，level 决定哪些子题必答。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q8.1 | **Top 3 质量优先级排序**（如 latency > correctness > maintainability）。一致性约束：模块的所有设计选择要回扣到这个排序。 | list (ranked) |
+| Q8.2 | **SLO maturity level**：声明 L0 / L1 / L2 / L3（声明在 §3.0 头部）。 ⇒ L0 = 未定义任何 SLI；L1 = 有 SLI，无 target；L2 = 有 SLO target，无 error budget policy；L3 = 完整 SRE。 | categorical |
+| Q8.3 | **L1+ 必答**：SLI（measurable indicators）：延迟 / 错误率 / 吞吐 / 饱和度 / 可用性，分别怎么测？ | list |
+| Q8.4 | **L2+ 必答**：SLO（reliability targets）：例 "p99 延迟 < 50ms over 7d 滚动窗口"。 | quantitative |
+| Q8.5 | **L3 必答**：Error budget 策略：消耗 50% / 75% / 100% 时各做什么？ | narrative |
+| Q8.6 | 端到端**延迟**目标：p50 / p99 / max。在哪条路径上量？**L0 模块允许定性观察（如 "sub-ms on target device"），但需标注未量化**。 | quantitative |
+| Q8.7 | 吞吐目标：消息/秒、帧/秒、QPS。 | quantitative |
+| Q8.8 | **资源预算**：进程 RSS / 关键缓冲区上限 / CPU 稳态 % / 峰值 %。 | quantitative |
+| Q8.9 | 关键路径（hot path）是哪条？测量在哪个测试 / 监控里？ | narrative |
+
+### G9 · Failure & Resilience（失败模型 + 弹性）
+
+> 来源：AWS Reliability pillar，microservices resilience patterns，SRE
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q9.1 | 失败半径：本模块某进程 crash 影响哪些上下游？是否构成 SPOF？ | narrative |
+| Q9.2 | restart 策略：自动 / 看门狗 / supervisord / 手动？指数退避？最大重试？**若委托给 OCI runtime / systemd / k8s ⇒ 给指针**。 | categorical + quantitative |
+| Q9.3 | 弹性模式覆盖：retry（with backoff）/ circuit breaker / bulkhead / rate limit / timeout / fallback / DLQ。每条勾选用了哪些。 | list (checklist) |
+| Q9.4 | 异常向上 propagate 的边界：哪些错误就地处理，哪些向调用方汇报，哪些向运维汇报（alert）？ | narrative |
+| Q9.5 | 雪崩防护：是否有压测验证临界点？跌倒后能否自我恢复？ | narrative |
+| Q9.6 | 灾难恢复：跨可用区 / 跨机房 / 跨区域是否需要？RPO / RTO 目标？ | quantitative |
+
+### G10 · Security & Privacy（安全 + 隐私）
+
+> 来源：AWS Security pillar，arc42 §8 crosscutting，Mark Richards cross-cutting
+>
+> **v1.1 重构**：原 Q10.1-Q10.4 在内部模块大量退化为单行"trusted boundary, none"。合并为 **Auth/Encryption Posture** 单题。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q10.1 | **Auth & encryption posture**（合并原 Q10.1 + Q10.2 + Q10.4）：one of {`open-trusted-LAN`, `mTLS-internal`, `token-AuthN`, `oauth-AuthN-AuthZ`, `zero-trust`}。posture 非 open-trusted-LAN ⇒ 子项展开（authn 机制 / authz 策略 / at-rest 加密 / in-transit 加密 / 密钥管理）。 | categorical + (conditional narrative) |
+| Q10.2 | 数据分级：处理的数据敏感级别（公开 / 内部 / 机密 / PII）？ | categorical |
+| Q10.3 | 审计 log：哪些事件必留审计（mutate operations / auth events）？保留期？ | list |
+| Q10.4 | 已识别威胁 + 缓解策略（STRIDE / 攻击面分析）。**委托给 repo 级 governance ⇒ 给指针**。 | narrative |
+
+### G11 · Configuration & Observability（配置面 + 可观测）
+
+> 来源：arc42 §8，AWS Operational Excellence，microservices observability
+>
+> **v1.1 重构**：原 Q11.3-Q11.6 在无 metric / trace / health 的薄壳模块退化为 4 行 "无"。合并为 **Observability Stack** checklist。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q11.1 | 配置来源：YAML / parameter_runtime / env / cmdline。优先级。 | categorical + narrative |
+| Q11.2 | 启动时定 vs 运行时可改：哪些字段可热更新？通知机制？ | list |
+| Q11.3 | **Observability stack**（合并原 Q11.3-Q11.6）：checklist `[logging-level, metrics, traces, health-endpoint]`。每项展开：present / absent，若 present 给关键字段 / 命名规范 / endpoint 路径；若 absent 标为已识别 gap（接受 / 已分配补全 / 待评估）。 | checklist + (conditional list) |
+
+### G12 · Operability（可运维性）
+
+> 来源：AWS Operational Excellence，SRE，arc42 §7 Deployment View
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q12.1 | 部署单元：1 binary 1 process？容器？多进程协同？ | categorical |
+| Q12.2 | 部署拓扑：单机 / 多机 / 跨机房？副本数？亲和性约束？ | narrative + diagram |
+| Q12.3 | 发布策略：blue/green / canary / rolling / recreate / OCI image swap / 不适用（dev-only）？回滚机制？ | categorical |
+| Q12.4 | runbook / on-call playbook：常见故障模式 + 排查步骤。链接（即便指向 TODO）。 | narrative or link |
+| Q12.5 | 升级流程：兼容性窗口、跨版本数据迁移、强制停机点。 | narrative |
+
+### G13 · Build, Test, Deploy & Compatibility（构建、测试、部署、兼容）
+
+> 来源：ISO 25010 Compatibility / Maintainability / Portability，AWS Operational Excellence
+>
+> **v1.1 重编号**：原 G14；G13 (Cost) 已 demote 到 §5 overlay。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q13.1 | 构建命令：本模块单独构建怎么跑？ | list |
+| Q13.2 | 测试矩阵：单元 / 集成 / smoke / e2e 各跑哪些 target？CI 必跑哪条？覆盖率目标？ | list + quantitative |
+| Q13.3 | 部署 artifact 形态：binary / shared lib / container / firmware blob？签名 / 校验？ | categorical |
+| Q13.4 | API 版本兼容策略：proto field 加减、breaking change 流程、deprecation 周期。 | narrative |
+| Q13.5 | 跨平台 portability：Linux x86_64 / arm64 / Apple silicon / Windows / 嵌入式？哪些 target 支持？ | list |
+| Q13.6 | **NEW · Schema / wire migration tooling**：本模块依赖外部 wire 或 schema（e.g. foundation pin / IDL repo），N → N+1 的迁移工具是什么？谁运行？兼容窗口多久？跨版本回滚是否支持？**这是任何"pin 上游"模块的核心关注**。 | narrative |
+
+### G14 · Evolution & Roadmap（演进路线）
+
+> 来源：arc42 §11 部分
+>
+> **v1.1 重编号**：原 G15。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q14.1 | MVP 阶段（M0 / M1 / ...）每段交付什么？当前在哪一阶段？ | list |
+| Q14.2 | 短期（1 quarter）+ 中期（1 year）+ 远期（>1 year）的演进方向。 | narrative |
+| Q14.3 | 已知 tech debt 清单 + 退役方向。 | list |
+| Q14.4 | **NEW · Doc-vs-code drift**：关键文档（README, arch md, runbook）何时最近一次对照代码核对？已知 stale 引用清单（如 v0/v1 vocabulary 混用）。 | list |
+
+### G15 · Risks & Open Issues（风险）
+
+> 来源：arc42 §11
+>
+> **v1.1 重编号**：原 G16。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q15.1 | 已知技术风险（架构层面，不是 bug 层面）：每条 risk 有：描述 + 影响 + 缓解 / 回避方案 + owner + due date。 | list |
+| Q15.2 | 开放问题（unresolved）：当前没决定的事，等什么条件才能决？阻塞谁？ | list |
+
+### G16 · Glossary（术语表）
+
+> 来源：arc42 §12
+>
+> **v1.1 重编号**：原 G17。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| Q16.1 | 模块引入的领域 / 技术术语（如 "interaction_id" "turn" "session" "feature set"），定义 + 与其他模块同名概念的辨析。 | list (term → definition) |
+
+> 模块没引入新术语：N/A + 一句话说明。
+
+---
+
+## 4. 层级 Overlay 题（按 core/domains/services 叠加）
+
+### O-core · `core/*` 算法 / 计算库
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| OC.1 | 算法**正确性**指标：测试集 + 阈值（mAP / RMSE / IoU）。 | quantitative |
+| OC.2 | 数值稳定性：精度边界（fp16 / fp32 / fp64）、退化输入处理。 | narrative |
+| OC.3 | 复杂度：时间 / 空间 big-O。 | categorical |
+| OC.4 | 是否 deterministic？给定输入是否 bit-identical 输出？ | categorical |
+| OC.5 | 禁止依赖清单（foundation / zenoh / yaml-cpp / 文件系统等都不允许）。 | list |
+
+### O-domain · `domains/*` 编排层
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| OD.1 | 编排拓扑：DAG / pipeline / graph executor / 状态机？ | categorical |
+| OD.2 | 状态机的状态枚举 + 合法转移图。 | diagram |
+| OD.3 | 节点之间的 FIFO 队列：容量 + 满时策略。 | list |
+| OD.4 | 并发上限：同时多少 turn / session / chain 在跑？ | quantitative |
+| OD.5 | 禁止依赖：不允许 foundation runtime / zenoh / YAML / 推理 SDK / fs / env。 | list |
+
+### O-service · `services/*` 配置 + 运行时绑定层
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| OS.1 | bind / wire 顺序：从读 YAML → 构造 foundation adapter → 注入 domain → Start() 的步骤。 | narrative |
+| OS.2 | 信号处理 + main loop：SIGINT / SIGTERM 怎样退出？lifecycle node 在哪一阶段就绪？**若无 graceful 实现，明确说"靠 SIGKILL 跌倒"+ §G5 Q5.6 中已展开影响**。 | narrative |
+| OS.3 | 健康检查端点：HTTP / zenoh action / parameter exposing / 不暴露 / 委托给 OCI orchestrator？ | categorical |
+| OS.4 | 是否注册到 lifecycle 节点 / discovery？**含 `transport-implicit-via-zenoh` 这一档**。 | categorical |
+| OS.5 | 部署单元：1 binary 1 process？还是多进程协同？ | categorical |
+
+---
+
+## 5. 模块类型 Overlay 题（按需叠加，可选）
+
+只有当模块**确实是这个类型**才叠加（在 §3.0 module declaration block 的 `module_type:` 列表里声明）。
+
+### 应用门槛快速判断
+
+| Overlay | 何时启用 | 何时**不**启用 |
+|---|---|---|
+| **L-public-api** | 模块自己 own wire / API surface 且有 ≥1 外部消费者 | wire 委托给上游（responsibility_delegation 已声明） — 改用上游模块的 L-public-api |
+| **L-data-store** | 模块持久化业务数据，并对外暴露 read/write API；模块负责一致性、恢复、迁移 | 仅缓存 / 仅持久化少量配置（< 100 KB）；状态存储委托给上游 |
+| **L-ui-surface** | 用户直接交互的界面 / 表单 / 可视化 | 后台只暴露 API；CLI 工具（不构成"用户界面"语义） |
+| **L-edge / L-firmware** | 跑在 MCU / SBC / 边缘节点的代码 | 在 OCI 容器里跑的服务（即使部署在边缘 SBC，也不是 firmware） |
+| **O-cost-bearing** | 计算 / 存储 / 带宽 / license 直接产生外部账单或硬件资源敏感 | 内部基础设施（资源记入 repo 整体） |
+
+### L-public-api · 对外稳定 API
+
+> 仅当模块自己 own wire 时启用。wire 委托给上游 ⇒ 改在上游模块上叠这个 overlay。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| LA.1 | 版本号策略（SemVer / CalVer / 内部代号）。 | categorical |
+| LA.2 | 兼容性矩阵：哪些 client 版本与哪些 server 版本可互操作？ | list |
+| LA.3 | Deprecation 政策：声明 → 警告 → 删除的时间窗。 | narrative |
+| LA.4 | breaking change 的 migration tool / migration guide。 | link |
+
+### L-data-store · 数据持久化型
+
+> **v1.1 dedupe**：原 LD.1 / LD.3 与 G7 重复，已删；新增 writer model + schema migration。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| LD.1 | **Writer model**：`single-writer` / `multi-writer-OCC` / `multi-writer-CRDT` / `quorum-write` / `single-writer + read-replicas`？ | categorical |
+| LD.2 | 数据生命周期 + 保留期 + 删除流程（含合规要求）。 | narrative |
+| LD.3 | **Schema / 数据迁移工具**：跨格式版本（proto / yaml / sqlite schema）的迁移路径？是否有自动 migration？回滚？**与 G13 Q13.6 互补：G13.6 关注"我作为下游怎么跟上游迁"，LD.3 关注"我作为存储自身怎么演化数据格式"**。 | narrative |
+| LD.4 | 容量规划：当前数据规模？预期峰值？分区 / sharding 策略（如有）？ | quantitative |
+
+### L-ui-surface · 用户界面
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| LU.1 | 可访问性（WCAG 等级、键盘可达、屏幕阅读器）。 | categorical |
+| LU.2 | 国际化（i18n）：当前语言、加新语言流程。 | list |
+| LU.3 | 设计系统 / token：依赖哪个？覆盖了哪些？ | list |
+| LU.4 | 响应式断点：覆盖的屏幕尺寸 / 设备形态。 | list |
+
+### L-edge / L-firmware · 边缘 / 固件
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| LE.1 | 目标硬件 + 资源配置（RAM / Flash / CPU 频率）。 | quantitative |
+| LE.2 | OTA 升级流程 + 失败回滚机制。 | narrative |
+| LE.3 | 功耗预算（mW 稳态 / 峰值）。 | quantitative |
+| LE.4 | 硬件故障检测（看门狗、传感器漂移、自检）。 | list |
+
+### O-cost-bearing · 成本承担
+
+> **v1.1 NEW**：原 G13（universal baseline）demote 到 overlay。仅外部账单 / 物理资源敏感模块启用。
+
+| ID | 问题 | 类型 |
+|---|---|---|
+| OC.1 | 计算资源成本：CPU 小时 / GPU 小时 / 内存 GB·小时（云）or 板载占用比（边缘）。 | quantitative |
+| OC.2 | 存储 + 带宽成本（如适用）。 | quantitative |
+| OC.3 | License / SDK / 第三方服务费用。 | quantitative or list |
+| OC.4 | 成本敏感设计选择（如限流以节省、采样以省存储）。 | narrative |
+
+---
+
+## 6. Answer Matrix（答案矩阵）
+
+文档末尾挂一个固定结构的 answer matrix，由 `ova check` 解析校验。
+
+### 6.1 Markdown 表格格式（4 列 schema）
+
+> **v1.1 改动**：v1 的 `落点 / 理由` 单列分裂成 `anchor` + `rationale` 两列；anchor 给 ✅ 行用，rationale 给 ⚠️/N/A 行用。
+
+```markdown
+## Answer matrix
+
+> Schema: question-set-v1.1
+> Module type: services / data-store
+> Overlays applied: O-service, L-data-store
+> SLO maturity: L0
+> trust_class: internal-trusted
+
+| Q | 答 | anchor | rationale |
+|---|---|---|---|
+| Q1.1 | ✅ | §0 一句话定位 | — |
+| Q1.2 | ✅ | §1.3 不做什么 | — |
+| Q3.4 | ✅ | §2 决策归属表 | — |
+| Q5.1 | ✅ | §3.1 跨模块全景图（5 进程） | — |
+| Q5.6 | ⚠️ TODO-accepted | — | 当前阶段无 graceful；写入稀疏，影响半径限于丢失最后一笔 in-flight set |
+| Q8.4 | N/A (slo_maturity=L0) | — | SLO 未定义；待 M2 阶段升级到 L1 |
+| Q10.1 | ✅ (folded) | — | trust_class = internal-trusted ⇒ posture = open-trusted-LAN，子项免展开 |
+| Q13.6 | ⚠️ TODO-blocked | — | 阻塞于 foundation v1 pin bump；ETA = UPSTREAM-123 合入后 |
+| LD.3 | ⚠️ TODO-blocked | — | v0/v1 textproto 迁移工具待实现；ETA = M2 |
+```
+
+**列约定：**
+- ✅：anchor 必填（指向本文档的 section / 子节标题），rationale 留 `—`
+- ⚠️ TODO-blocked：anchor 留 `—`，rationale 必填且包含 *阻塞条件 + ETA*
+- ⚠️ TODO-accepted：anchor 留 `—`，rationale 必填且包含 *为何接受 + 重新评估的条件*
+- ⚠️ TODO（裸）：lint **warn**，要求升级为 blocked 或 accepted
+- N/A：anchor 留 `—`，rationale 必填（指出为什么不适用，e.g. `slo_maturity=L0` / `trust_class=internal-trusted` / `wire-schema=delegated`）
+- ✅ (folded)：因 §3.0 声明块自动折叠的题；anchor 可留 `—`，rationale 写折叠原因
+- ❌（lint failure）：未在 matrix 中出现 = doc 不合格
+
+### 6.2 lint 校验规则
+
+`ova check` 应该：
+1. 解析 §3.0 module declaration block（YAML frontmatter 或 codeblock）
+2. 解析末尾 `## Answer matrix` 表格 + 它前面的 `> Schema:` 头
+3. 校验 schema 与 ova skill 期望的版本一致
+4. 校验通用基线题 G1-G16 全部出现
+5. 校验声明的层级 overlay 题（O-core / O-domain / O-service）全部出现
+6. 校验 `module_type:` 触发的类型 overlay 题全部出现
+7. 校验 ✅ 的 anchor 真实存在（CJK slug 用宽松匹配 + `§N.M` 符号引用兜底）
+8. 校验 ⚠️ TODO-blocked 含 `eta` 或 `ETA`、`blocked` 关键字
+9. 校验 ⚠️ TODO-accepted 含"接受 / acceptable / revisit / 重新评估"等关键字
+10. 校验 N/A 含 `rationale`，且 rationale 中关键字与 §3.0 声明块对齐（e.g. 若 rationale 写 `trust_class=internal-trusted`，则该值在声明块里必须真存在）
+11. 校验 `slo_maturity` 声明值与 G8 题的折叠状态一致
+
+---
+
+## 7. 与 SKILL.md 的整合（决议：路线甲，删 seven-sections）
+
+**决议（v1.1 升级）**：路线甲 — 删 SKILL.md "Seven sections per module" 节，加 "Single-doc with answer matrix + delegation block" 节，引用本题目集 v1.1。理由：
+
+- ova 早期用户基数小（一个匿名 pilot repo + ova 自己），迁移面有限
+- 双轨制让 skill 自身复杂度上升
+- "题目集 + 自由叙事 + 委托声明"是对的抽象，应该单点 commit
+
+旧 mode 不保留，老 repo 升级时旧 4-file md 移到 `arch_legacy/`。
+
+---
+
+## 8. 验证路径（dogfood）
+
+1. ✅ **R1: 手工写一份样本 doc** — 在匿名 pilot 的小型 configuration service 上完成；产出 README 草稿与 critique。本 v1.1 即基于 R1 critique 迭代。
+2. 🔜 **R2: 复杂度差异最大模块** — 选择匿名 pilot 的 stateful control service，验证 v1.1 的委托声明、SLO maturity tier、observability posture 在复杂控制流模块上是否合用。
+3. **R3: 异类 overlay** — 选择匿名 pilot 的 embedded-control module，验证 L-edge / LE 子集 + G2 Constraints 在 MCU 场景的合理性。
+4. **改 SKILL.md + `ova check`**：把 seven-sections 替换成 v1.1 + matrix lint。
+5. **批量重生成匿名 pilot corpus**：按 `index.yaml` 顺序重做代表性模块。
+6. **dogfood ova 自己**：ova 仓本来也是 four-section 风格，重做。
+
+---
+
+## 9. 待讨论 / 已收口
+
+**已收口（基于 R1）**
+- ✅ 题目 ID 稳定：永远只追加，废弃用 deprecated 标记。
+- ✅ Answer matrix 列 schema：4 列（Q | 答 | anchor | rationale）。
+- ✅ TODO 子类型：blocked / accepted。
+- ✅ Cost 题位置：demote 为 O-cost-bearing overlay。
+- ✅ 委托声明 vs 重复 N/A：用 §3.0 声明块 + lint 折叠。
+
+**仍待讨论**
+- 量化答案口径（ms vs μs、MB vs MiB）：倾向**不强制**，但 lint 警告数字字面量没带单位。
+- 跨模块题（端到端流跨 ≥3 个模块）：v1 / v1.1 不收，留给 v2。
+- 多模块 ADR 该挂哪儿：跨模块决策建议挂 `arch/decisions/ADR-NNNN.md`，模块 doc 通过 Q3.3 链接引用。
+- "thin-module mode"（matrix 隐式 / 只 lint 出现的题）：R1 critique 提议过；待 R2 验证薄壳是否还是普遍模式再决定。
+- Quality goal 一致性反向校验（每个 design decision 引用其服务的 quality goal）：v1.1 不强制；v2 评估。
+
+---
+
+## 10. 题目数与覆盖
+
+| 维度 | v1 | v1.1 | 备注 |
+|---|---|---|---|
+| 通用基线大类 | 17 (G1-G17) | 16 (G1-G16) | G13 Cost demote 出去 |
+| 通用基线题 | ~60 | ~50 | G8 / G10 / G11 折叠 |
+| 层级 overlay 题 | 15 (3×5) | 15 (3×5) | 不变 |
+| 类型 overlay 题 | 16 (4×4) | 21 (5×4-5) | 新增 O-cost-bearing；L-data-store 减 1 加 2 |
+| 单模块常态题数 | ~65-75 | ~55-65 | 折叠 + 委托声明降低有效题数 |
+| 单模块上限（叠 5 overlay） | ~90 | ~85 | 略降 |
+
+---
+
+## 11. v0 → v1 → v1.1 关键改动追溯
+
+**v0 → v1**（已记入 v1 §10）：补全 Constraints / Decisions / Quality Goals & SLOs / Security / Operability / Cost / Risks / Glossary 8 大类 + 4 类型 overlay + answer matrix。
+
+**v1 → v1.1**（基于 R1 dogfood）：
+
+| # | 改动 | 来源 | 影响 |
+|---|---|---|---|
+| 1 | NEW §3.0 module declaration block（trust_class / responsibility_delegation / slo_maturity / module_type） | R1 critique #1 + #4 | thin shell 模块的"重复 N/A / TODO"被 lint 自动折叠 |
+| 2 | NEW Q3.4 决策归属层 | R1 critique 关于 Q3.2 单/双向门假设 | 表达"决策由上游拥有"，不再硬塞模块层 |
+| 3 | RENAME Q5.6 关闭路径（含 graceful 缺席分支） | R1 critique 关于 minimal host shutdown | 主动surface "不实现 graceful" 这个事实 |
+| 4 | RESTRUCTURE G8 SLO maturity 分级 (L0-L3) | R1 critique #3（6 行 TODO 合并） | L0 模块从 6 题减为 1 行声明 |
+| 5 | MERGE Q10.1+10.2+10.4 → Q10.1 Auth/Encryption Posture | R1 critique 关于 4 行重复"内部 trusted" | 内部模块从 4-5 题减为 1 行 |
+| 6 | MERGE Q11.3-11.6 → Q11.3 Observability Stack | R1 critique 关于 4 行重复"无" | 同上 |
+| 7 | DEMOTE G13 Cost → O-cost-bearing overlay | R1 critique #5（universal baseline 不合适） | 内部模块不再 N/A 4 行 |
+| 8 | NEW Q13.6 Schema/wire migration tooling | R1 critique 关于 v0/v1 wire 迁移盲点 | 任何 pin 上游的模块都要明示迁移路径 |
+| 9 | NEW Q14.4 Doc-vs-code drift | R1 critique 关于 v0/v1 vocabulary 混用 | 主动管理文档新鲜度 |
+| 10 | DEDUPE L-data-store: 删 LD.1/LD.3，新 LD.1 writer model + LD.3 schema migration | R1 critique #2（LD.1-3 与 G7 重叠） | 类型 overlay 不再重复基线题 |
+| 11 | NEW §5 应用门槛快速判断表 | R1 critique 关于 overlay 选择主观性 | 两个 ova-user 产出的 doc 现在更可比 |
+| 12 | UPGRADE answer matrix: 4 列 schema + TODO-blocked/accepted 子类型 + folded 状态 | R1 critique 关于"落点/理由"列冲突 | lint 规则可执行性更强 |
+| 13 | SOFTEN wording: Q1.3 / Q1.6 / Q1.4 / Q2.2 / Q2.4 / Q6.2 / Q6.5 / OS.2 / OS.4 / Q9.2 / Q12.3 / Q10.4 允许"指向上级" / "指向 transport"等弱化答 | R1 critique 多处"模块 vs repo"边界 | 不再要求模块对自己不拥有的事情写满文 |
+
+---
+
+## 12. R1 dogfood 报告（已沉淀进 v1.1）
+
+R1 在匿名 pilot 的小型 services thin shell 上完成。具体仓库名、模块名和规模数据不进入公开题目集；产出包括：
+
+- 一份融合多个 G 类的叙事 README 草稿
+- 一份逐题 critique
+- 5 大 finding：thin-shell 委托缺位 / G8 SLO 阶梯过细 / G10+G11 内部模块过碎 / L-data-store 与 G7 重叠 / G13 Cost 不应是 universal baseline
+
+R1 的产出 README 本身**质量足够**——融合多类、narrative 连贯、matrix 完备。本 v1.1 的 13 项改动全部基于 R1 critique 已报告的可重复问题。

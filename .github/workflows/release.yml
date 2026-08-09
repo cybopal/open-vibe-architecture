@@ -1,0 +1,52 @@
+name: Release
+
+# Triggered by tags matching `ova-<version>` (see ova/RELEASING.md).
+# Publishing to PyPI requires the project to have a Trusted Publisher
+# configured in PyPI settings: owner=cybopal, repo=open-vibe-architecture,
+# workflow=release.yml, environment=pypi. Until that is configured, the
+# build job still runs and produces artifacts; only the publish-pypi job
+# fails.
+
+on:
+  push:
+    tags:
+      - "ova-*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine hatchling
+      - name: Build
+        working-directory: ova
+        run: python -m build --no-isolation
+      - name: Check artifacts
+        run: python -m twine check ova/dist/*
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: ova/dist/*
+
+  publish-pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment:
+      name: pypi
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

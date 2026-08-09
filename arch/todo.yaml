@@ -1,0 +1,22 @@
+# ova architecture todos
+# Auto-managed by ova; do not hand-edit.
+schema_version: 2
+next_id: 4
+todos:
+  - id: t-001
+    path: todos/t-001.md
+    status: done
+    created: '2026-05-01'
+    completed: '2026-05-01'
+    linked_mr: ''
+  - id: t-002
+    path: todos/t-002.md
+    status: open
+    created: '2026-05-01'
+    linked_mr: ''
+  - id: t-003
+    path: todos/t-003.md
+    status: done
+    created: '2026-05-01'
+    completed: '2026-05-01'
+    linked_mr: ''

@@ -1,0 +1,27 @@
+# ova architecture index
+# Auto-managed by ova; do not hand-edit.
+schema_version: 1
+
+# Hash of each foundation file at the time of last sync.
+foundation_hashes:
+  tech_stack: deadbeef0001
+  coding_standards: deadbeef0002
+  evolution: deadbeef0003
+  governance: deadbeef0004
+
+# Modules registered in this arch/ tree.
+modules:
+  cli/parser:
+    completion: planned    # planned | partial | implemented | diverged | deprecated
+    summary: "Token stream parser for CLI subcommands"
+    updated: 2026-05-01
+    foundation_seen:
+      tech_stack: deadbeef0001
+      coding_standards: deadbeef0002
+
+  cli/sync:
+    completion: implemented
+    summary: "Reconciles arch/ folder topology with index.yaml"
+    updated: 2026-04-30
+    foundation_seen:
+      tech_stack: deadbeef0001

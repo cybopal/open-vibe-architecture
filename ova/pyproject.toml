@@ -1,0 +1,94 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ova"
+version = "0.1.0"
+description = "Architecture-as-markdown CLI for validating docs, references, rubric coverage, and machine-managed state."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    { name = "open-vibe-architecture contributors" },
+]
+maintainers = [
+    { name = "open-vibe-architecture contributors" },
+]
+keywords = [
+    "architecture",
+    "markdown",
+    "documentation",
+    "yaml",
+    "cli",
+    "claude",
+    "codex",
+    "cursor",
+    "agent",
+    "ai-coding",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Documentation",
+    "Typing :: Typed",
+]
+dependencies = [
+    "ruamel.yaml>=0.18",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.15",
+]
+
+[project.scripts]
+ova = "ova.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/cybopal/open-vibe-architecture"
+Source = "https://github.com/cybopal/open-vibe-architecture"
+Documentation = "https://github.com/cybopal/open-vibe-architecture/blob/main/arch/overview.md"
+Issues = "https://github.com/cybopal/open-vibe-architecture/issues"
+Changelog = "https://github.com/cybopal/open-vibe-architecture/blob/main/CHANGELOG.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ova"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/ova",
+    "tests",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "RELEASING.md",
+    "pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+]

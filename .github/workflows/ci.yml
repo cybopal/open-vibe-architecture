@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    defaults:
+      run:
+        working-directory: ova
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Public surface policy
+        run: python ../tools/check_public_surface.py
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .[dev] build hatchling
+      - name: Ruff check
+        run: ruff check src tests ../tools
+      - name: Ruff format check
+        run: ruff format --check src tests ../tools
+      - name: Tests
+        run: pytest -q
+      - name: ova check
+        run: ova check --arch-root ../arch
+      - name: ova rubric check
+        run: ova check --rubric --arch-root ../arch
+      - name: Compile
+        run: python -m compileall src
+      - name: Build wheel + sdist
+        run: python -m build --no-isolation

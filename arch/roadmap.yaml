@@ -1,0 +1,19 @@
+# ova roadmap
+# Auto-managed by ova; do not hand-edit.
+schema_version: 2
+next_id: 3
+milestones:
+  - id: m-001
+    title: milestone0 — Bootstrap ova + arch + skill
+    status: in_progress
+    target_date: ''
+    completed_date: ''
+    notes: Phases 0-6; see arch/milestone0.md
+    features: []
+  - id: m-002
+    title: milestone1 — Skill design polish + dogfood feedback
+    status: planned
+    target_date: ''
+    completed_date: ''
+    notes: Skill iteration based on real usage; see arch/milestone1-skill-design.md
+    features: []

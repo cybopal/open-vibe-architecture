@@ -1,0 +1,27 @@
+# ova architecture index
+# Auto-managed by ova; do not hand-edit.
+schema_version: 1
+foundation_hashes:
+  tech_stack: 67f0f6217204f3eb
+  coding_standards: 644bef1f7917744f
+  evolution: ba168c8a05cbe6ae
+  governance: 0f4d4322c6bb444c
+modules:
+  ova:
+    completion: partial  # planned | partial | implemented | diverged | deprecated
+    summary: 'Architecture-as-md CLI; keeps arch/ and code in sync'
+    updated: '2026-05-01'
+    foundation_seen:
+      tech_stack: 67f0f6217204f3eb
+      coding_standards: 644bef1f7917744f
+      evolution: ba168c8a05cbe6ae
+      governance: 0f4d4322c6bb444c
+  ova/rubric:
+    completion: planned  # planned | partial | implemented | diverged | deprecated
+    summary: ''
+    updated: '2026-06-21'
+    foundation_seen:
+      tech_stack: 67f0f6217204f3eb
+      coding_standards: 644bef1f7917744f
+      evolution: ba168c8a05cbe6ae
+      governance: 0f4d4322c6bb444c

@@ -1,0 +1,18 @@
+# ova architecture index
+# Auto-managed by ova; do not hand-edit.
+schema_version: 1
+foundation_hashes:
+  tech_stack: 8ec43894f661d95a
+  coding_standards: a82b58576bdb0c7f
+  evolution: daec2599845721a2
+  governance: a596d1ab790ca2d6
+modules:
+  widget:
+    completion: planned  # planned | partial | implemented | diverged | deprecated
+    summary: ''
+    updated: '2026-07-12'
+    foundation_seen:
+      tech_stack: 8ec43894f661d95a
+      coding_standards: a82b58576bdb0c7f
+      evolution: daec2599845721a2
+      governance: a596d1ab790ca2d6

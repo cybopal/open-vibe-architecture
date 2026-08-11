@@ -7,6 +7,8 @@ machine-checkable.
 
 Language: [English](README.md) | [简体中文](README.zh-CN.md)
 
+![Open Vibe Architecture: humans review a clear architecture, and agents implement code from it](docs/assets/ova-architecture-flow.png)
+
 ## Why it exists
 
 Architecture documents often fail in two ways: they omit decisions that only

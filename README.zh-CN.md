@@ -6,6 +6,8 @@ Agent 负责写架构，`ova` 负责让架构的结构、引用、状态和声�
 
 语言：[English](README.md) | [简体中文](README.zh-CN.md)
 
+![Open Vibe Architecture：人审阅清晰的模块化架构，Agent 根据架构实现代码](docs/assets/ova-architecture-flow.png)
+
 ## 为什么需要它
 
 架构文档常见两种失败：重要问题直到故障发生才被想起；或者代码演进后，

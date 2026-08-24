@@ -1,8 +1,8 @@
-# open-vibe-architecture
+# Open Vibe Architecture（OVA）
 
-面向 Agent 深度参与开发的代码仓库的 architecture-as-markdown 工具。人和
-Agent 负责写架构，`ova` 负责让架构的结构、引用、状态和声明覆盖度可以被
-机器校验。
+Open Vibe Architecture（OVA）是一套面向 Coding Agent 深度参与开发的代码
+仓库的 architecture-as-markdown 框架和 Python CLI。人和 Agent 负责写架构，
+`ova` 负责让架构的结构、引用、状态和声明覆盖度可以被机器校验。
 
 语言：[English](README.md) | [简体中文](README.zh-CN.md)
 

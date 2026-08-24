@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ova"
 version = "0.1.0"
-description = "Architecture-as-markdown CLI for validating docs, references, rubric coverage, and machine-managed state."
+description = "Open Vibe Architecture (OVA): an architecture-as-markdown CLI for coding-agent repositories."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

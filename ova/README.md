@@ -1,8 +1,8 @@
-# ova
+# Open Vibe Architecture (OVA)
 
-The deterministic CLI for the
-[open-vibe-architecture](https://github.com/cybopal/open-vibe-architecture)
-workflow.
+The deterministic Python CLI for the
+[Open Vibe Architecture](https://github.com/cybopal/open-vibe-architecture)
+architecture-as-markdown workflow.
 
 `ova` validates architecture markdown and owns its machine-managed state. It
 is designed for coding agents and humans who want architecture decisions to be

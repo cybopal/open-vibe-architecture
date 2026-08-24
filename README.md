@@ -1,9 +1,9 @@
-# open-vibe-architecture
+# Open Vibe Architecture (OVA)
 
-Architecture-as-markdown tooling for repositories where coding agents do a
-meaningful share of the work. Humans and agents write the architecture;
-`ova` makes its structure, references, state, and declared coverage
-machine-checkable.
+Open Vibe Architecture (OVA) is an architecture-as-markdown framework and
+Python CLI for repositories where coding agents do a meaningful share of the
+work. Humans and agents write the architecture; `ova` makes its structure,
+references, state, and declared coverage machine-checkable.
 
 Language: [English](README.md) | [简体中文](README.zh-CN.md)
 
